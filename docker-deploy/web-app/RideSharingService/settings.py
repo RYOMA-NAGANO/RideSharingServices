@@ -76,13 +76,14 @@ WSGI_APPLICATION = 'RideSharingService.wsgi.application'
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": "RideSharingService",
-        "USER": "ryoma",
-        "PASSWORD": "12345678",
-        "HOST": "localhost",
+        "NAME": "postgres",
+        "USER": "postgres",
+        "PASSWORD": "postgres",
+        "HOST": "db",     
         "PORT": "5432",
     }
 }
+
 
 
 
