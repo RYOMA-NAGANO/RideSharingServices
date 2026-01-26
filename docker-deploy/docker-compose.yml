@@ -9,6 +9,8 @@ services:
         - POSTGRES_PASSWORD=postgres
       volumes:
             - data-volume:/var/lib/postgresql/data
+      ports:
+            - "5432:5432"
   web-init:
       build: ./web-app
       command: /code/initserver.sh
