@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}Request a Ride{% endblock %}
+
+{% block content %}
+<style>
+  .page-wrap{max-width:980px;margin:0 auto;}
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;}
+  @media (max-width: 900px){.grid{grid-template-columns:1fr;}}
+
+  .card{background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:18px;padding:18px;box-shadow:0 8px 20px rgba(0,0,0,.04);}
+  .h1{font-size:24px;margin:0 0 6px 0;color:var(--text,#0f172a);}
+  .sub{color:var(--muted,#64748b);margin:0 0 14px 0;line-height:1.4;}
+
+  .section-title{font-size:14px;letter-spacing:.02em;text-transform:uppercase;color:var(--muted,#64748b);margin:14px 0 10px;}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  @media (max-width: 520px){.row{grid-template-columns:1fr;}}
+
+  label{display:block;font-size:13px;color:var(--muted,#64748b);margin:0 0 6px 2px;}
+  input, select, textarea{
+    width:100%;
+    padding:12px 12px;
+    border:1px solid var(--border,#e5e7eb);
+    border-radius:12px;
+    background:#fff;
+    color:var(--text,#0f172a);
+    outline:none;
+    box-sizing:border-box;
+  }
+  textarea{min-height:92px;resize:vertical;}
+  input:focus, select:focus, textarea:focus{border-color:#94a3b8;box-shadow:0 0 0 3px rgba(148,163,184,.25);}
+
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border,#e5e7eb);border-radius:999px;}
+  .muted{color:var(--muted,#64748b);font-size:13px;}
+  .hr{height:1px;background:var(--border,#e5e7eb);margin:14px 0;}
+
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+  .btn{
+    border:1px solid transparent;
+    background:var(--primary,#111827);
+    color:var(--primaryText,#fff);
+    padding:11px 14px;
+    border-radius:12px;
+    cursor:pointer;
+    font-weight:600;
+  }
+  .btn.secondary{
+    background:#fff;
+    color:var(--text,#0f172a);
+    border-color:var(--border,#e5e7eb);
+  }
+  .btn:disabled{opacity:.6;cursor:not-allowed;}
+
+  .status{display:flex;gap:10px;align-items:flex-start;}
+  .badge{font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;border:1px solid var(--border,#e5e7eb);background:#fff;}
+  .badge.ok{border-color:rgba(22,163,74,.35);background:rgba(22,163,74,.08);color:#166534;}
+  .badge.warn{border-color:rgba(234,179,8,.35);background:rgba(234,179,8,.08);color:#854d0e;}
+  .badge.err{border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.08);color:#991b1b;}
+
+  .hint{font-size:12px;color:var(--muted,#64748b);margin-top:6px;}
+  .small{font-size:12px;}
+</style>
+
+<div class="page-wrap">
+  <div class="card" style="margin-bottom:16px;">
+    <h1 class="h1">Request a Ride</h1>
+    <p class="sub">Enter your trip details and options. We’ll find the best available driver for you.</p>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: FORM -->
+    <div class="card">
+      <form method="post" action="">
+        {% csrf_token %}
+
+        <div class="section-title">Trip</div>
+        <div style="margin-bottom:12px;">
+          <label for="pickup">Pickup location</label>
+          <input id="pickup" name="pickup" type="text" placeholder="e.g., 123 Main St, Durham" required>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label for="dropoff">Dropoff location</label>
+          <input id="dropoff" name="dropoff" type="text" placeholder="e.g., Duke Hospital" required>
+        </div>
+
+        <div class="row" style="margin-bottom:12px;">
+          <div>
+            <label for="when">Pickup time</label>
+            <select id="when" name="when">
+              <option value="now" selected>Now</option>
+              <option value="schedule">Schedule</option>
+            </select>
+            <div class="hint">Choose “Schedule” to set a pickup time.</div>
+          </div>
+          <div>
+            <label for="scheduled_time">Scheduled time</label>
+            <input id="scheduled_time" name="scheduled_time" type="datetime-local" disabled>
+            <div class="hint">Enabled only when Pickup time is “Schedule”.</div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-bottom:12px;">
+          <div>
+            <label for="passengers">Passengers</label>
+            <input id="passengers" name="passengers" type="number" min="1" value="1" required>
+          </div>
+          <div>
+            <label for="ride_type">Ride type</label>
+            <select id="ride_type" name="ride_type">
+              <option value="economy" selected>Economy</option>
+              <option value="xl">XL</option>
+              <option value="premium">Premium</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section-title">Options</div>
+        <div style="margin-bottom:12px;">
+          <label for="special_requests">Special requests (optional)</label>
+          <textarea id="special_requests" name="special_requests" placeholder="e.g., wheelchair access, large luggage, quiet ride"></textarea>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="actions">
+          <button class="btn" type="submit" name="action" value="find">Find Ride</button>
+          <a class="btn secondary" href="{% url 'accounts:home' %}">Return Home</a>
+        </div>
+
+        <p class="hint small">By requesting a ride, you agree to our service terms.</p>
+      </form>
+    </div>
+
+    <!-- RIGHT: LIVE STATUS / SUMMARY (frontend only placeholder) -->
+    <div class="card">
+      <div class="section-title">Status</div>
+
+      <!-- If you already use Django messages, they will show here -->
+      {% if messages %}
+        {% for message in messages %}
+          <div class="status" style="margin-bottom:10px;">
+            {% if message.tags == 'success' %}
+              <span class="badge ok">Success</span>
+            {% elif message.tags == 'error' %}
+              <span class="badge err">Error</span>
+            {% else %}
+              <span class="badge warn">Info</span>
+            {% endif %}
+            <div>
+              <div style="font-weight:700;color:var(--text,#0f172a);">{{ message }}</div>
+              <div class="muted">You can edit the trip details and try again.</div>
+            </div>
+          </div>
+        {% endfor %}
+        <div class="hr"></div>
+      {% endif %}
+
+      <div class="pill" style="margin-bottom:12px;">
+        <span class="badge warn">Waiting</span>
+        <span class="muted">Fill the form and click <b>Find Ride</b>.</span>
+      </div>
+
+      <div class="section-title">Trip summary</div>
+      <div class="muted" style="line-height:1.55;">
+        <div><b>Pickup:</b> <span id="sum_pickup">—</span></div>
+        <div><b>Dropoff:</b> <span id="sum_dropoff">—</span></div>
+        <div><b>Time:</b> <span id="sum_time">Now</span></div>
+        <div><b>Passengers:</b> <span id="sum_passengers">1</span></div>
+        <div><b>Ride type:</b> <span id="sum_type">Economy</span></div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="section-title">What happens next?</div>
+      <ol class="muted" style="margin:0;padding-left:18px;line-height:1.55;">
+        <li>We search nearby drivers.</li>
+        <li>You confirm the match and estimated price.</li>
+        <li>Your driver arrives for pickup.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Enable/disable scheduled time input
+  const whenSel = document.getElementById("when");
+  const sched = document.getElementById("scheduled_time");
+
+  function syncScheduleEnabled(){
+    const isSchedule = whenSel.value === "schedule";
+    sched.disabled = !isSchedule;
+    if (!isSchedule) sched.value = "";
+    updateSummary();
+  }
+  whenSel.addEventListener("change", syncScheduleEnabled);
+
+  // Live summary on the right (pure frontend)
+  const pickup = document.getElementById("pickup");
+  const dropoff = document.getElementById("dropoff");
+  const passengers = document.getElementById("passengers");
+  const rideType = document.getElementById("ride_type");
+
+  function updateSummary(){
+    document.getElementById("sum_pickup").textContent = pickup.value.trim() || "—";
+    document.getElementById("sum_dropoff").textContent = dropoff.value.trim() || "—";
+    document.getElementById("sum_passengers").textContent = passengers.value || "1";
+
+    const typeText = rideType.options[rideType.selectedIndex].text;
+    document.getElementById("sum_type").textContent = typeText;
+
+    let t = "Now";
+    if (whenSel.value === "schedule" && sched.value) {
+      // display raw value; backend will validate real time
+      t = sched.value.replace("T", " ");
+    } else if (whenSel.value === "schedule") {
+      t = "Scheduled (not set)";
+    }
+    document.getElementById("sum_time").textContent = t;
+  }
+
+  [pickup, dropoff, passengers, rideType, sched].forEach(el => {
+    el.addEventListener("input", updateSummary);
+    el.addEventListener("change", updateSummary);
+  });
+
+  syncScheduleEnabled();
+  updateSummary();
+</script>
+{% endblock %}
