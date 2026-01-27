@@ -42,7 +42,7 @@ def signup(request):
                 request.session["user_email"] = user.email
                 request.session["user_name"] = user.name
                 request.session["is_driver"] = user.is_driver
-                return redirect("/home")
+                return redirect("/")
     else:
         form = SignUpForm()
 
@@ -69,7 +69,7 @@ def login_view(request):
                 request.session["user_email"] = user.email
                 request.session["user_name"] = user.name
                 request.session["is_driver"] = user.is_driver
-                return redirect("/home")
+                return redirect("/")
     else:
         form = LoginForm()
 
@@ -103,7 +103,7 @@ def rider_home(request):
 
 @login_required_custom
 @require_http_methods(["GET", "POST"])
-def request_ride(request):
+def user_home(request):
     if request.session.get("is_driver"):
         return redirect("/accounts/driver/")
     if request.method == "POST":
@@ -198,13 +198,19 @@ def settings(request):
                     "Vehicle table is missing. Please run migrations and try again.",
                 )
                 return redirect("/accounts/settings/")
+        # else:
+        #     try:
+        #         Vehicle.objects.filter(user=user).delete()
+        #     except ProgrammingError:
+        #         pass
+
         user.save()
         
         request.session["user_name"] = user.name
         request.session["is_driver"] = user.is_driver
 
         messages.success(request, "Settings saved successfully!")
-        return redirect("/home")
+        return redirect("/accounts/home/")
 
     context = {
         'user_name': user.name,

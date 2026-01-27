@@ -21,5 +21,6 @@ from .accounts_views import home
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("RideSharingService.accounts_urls")),
-    path("/home", home, name="home"),
+    path("", home, name="home"), 
+    path("home/", home, name="home"),
 ]
