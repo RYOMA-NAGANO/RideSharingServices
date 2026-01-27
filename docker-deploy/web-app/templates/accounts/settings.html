@@ -179,6 +179,7 @@
     const vehicleTypeInput = document.getElementById('vehicleType');
     const maxPassengersInput = document.getElementById('maxPassengers');
     const specialInfoInput = document.getElementById('specialInfo');
+    const settingsForm = document.getElementById('settingsForm');
 
     function setDriverEnabled(enabled) {
       const inputs = [licensePlateInput, vehicleTypeInput, maxPassengersInput, specialInfoInput];
@@ -187,6 +188,11 @@
       licensePlateInput.required = enabled;
       vehicleTypeInput.required = enabled;
       maxPassengersInput.required = enabled;
+      if (!enabled) {
+        licensePlateInput.setCustomValidity('');
+        vehicleTypeInput.setCustomValidity('');
+        maxPassengersInput.setCustomValidity('');
+      }
 
       if (enabled) {
         driverStatus.textContent = 'Approved';
@@ -197,8 +203,31 @@
       }
     }
 
+    function updateDriverValidity() {
+      if (!isDriverCheckbox.checked) {
+        return;
+      }
+      licensePlateInput.setCustomValidity(
+        licensePlateInput.value.trim() ? '' : 'Please enter a license plate number.'
+      );
+      vehicleTypeInput.setCustomValidity(
+        vehicleTypeInput.value ? '' : 'Please select a vehicle type.'
+      );
+      maxPassengersInput.setCustomValidity(
+        maxPassengersInput.value ? '' : 'Please select max passengers.'
+      );
+    }
+
     isDriverCheckbox.addEventListener('change', function() {
       setDriverEnabled(this.checked);
+    });
+
+    licensePlateInput.addEventListener('input', updateDriverValidity);
+    vehicleTypeInput.addEventListener('change', updateDriverValidity);
+    maxPassengersInput.addEventListener('change', updateDriverValidity);
+
+    settingsForm.addEventListener('submit', function() {
+      updateDriverValidity();
     });
 
     setDriverEnabled(isDriverCheckbox.checked);
