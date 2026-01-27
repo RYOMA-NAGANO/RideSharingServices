@@ -1,5 +1,9 @@
-{% extends "base.html" %}
+{% extends "authed_base.html" %}
 {% block title %}Request a Ride{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+{% endblock %}
 
 {% block content %}
 <style>
@@ -94,7 +98,7 @@
           </div>
           <div>
             <label for="scheduled_time">Scheduled time</label>
-            <input id="scheduled_time" name="scheduled_time" type="datetime-local" disabled>
+            <input id="scheduled_time" name="scheduled_time" type="text" placeholder="Select date and time" disabled>
             <div class="hint">Enabled only when Pickup time is “Schedule”.</div>
           </div>
         </div>
@@ -181,15 +185,33 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
   // Enable/disable scheduled time input
   const whenSel = document.getElementById("when");
   const sched = document.getElementById("scheduled_time");
 
+  // Use an English date/time picker (avoid browser locale picker)
+  const picker = flatpickr(sched, {
+    enableTime: true,
+    dateFormat: "Y-m-d H:i",
+    altInput: true,
+    altFormat: "F j, Y h:i K",
+    allowInput: true,
+    disableMobile: true,
+    locale: "en",
+    onChange: updateSummary,
+  });
+
   function syncScheduleEnabled(){
     const isSchedule = whenSel.value === "schedule";
+    const inputEl = picker.altInput || sched;
     sched.disabled = !isSchedule;
-    if (!isSchedule) sched.value = "";
+    inputEl.disabled = !isSchedule;
+    picker.set("clickOpens", isSchedule);
+    if (!isSchedule) {
+      picker.clear();
+    }
     updateSummary();
   }
   whenSel.addEventListener("change", syncScheduleEnabled);
@@ -225,5 +247,24 @@
 
   syncScheduleEnabled();
   updateSummary();
+</script>
+<script>
+  // Force English validation messages (browser defaults follow user locale)
+  const requiredFields = [
+    document.getElementById("pickup"),
+    document.getElementById("dropoff"),
+    document.getElementById("passengers"),
+  ];
+
+  requiredFields.forEach((field) => {
+    field.addEventListener("invalid", () => {
+      if (field.validity.valueMissing) {
+        field.setCustomValidity("Please fill out this field.");
+      } else {
+        field.setCustomValidity("Please enter a valid value.");
+      }
+    });
+    field.addEventListener("input", () => field.setCustomValidity(""));
+  });
 </script>
 {% endblock %}

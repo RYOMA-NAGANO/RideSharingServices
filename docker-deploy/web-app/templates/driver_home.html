@@ -1,0 +1,99 @@
+{% extends "authed_base.html" %}
+{% block title %}Driver Dashboard{% endblock %}
+
+{% block extra_head %}
+<style>
+  .page-wrap{max-width:980px;margin:0 auto;}
+  .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;}
+  @media (max-width: 900px){.grid{grid-template-columns:1fr;}}
+
+  .card{background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:18px;padding:18px;box-shadow:0 8px 20px rgba(0,0,0,.04);}
+  .h1{font-size:24px;margin:0 0 6px 0;color:var(--text,#0f172a);}
+  .sub{color:var(--muted,#64748b);margin:0 0 14px 0;line-height:1.4;}
+
+  .section-title{font-size:14px;letter-spacing:.02em;text-transform:uppercase;color:var(--muted,#64748b);margin:14px 0 10px;}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  @media (max-width: 520px){.row{grid-template-columns:1fr;}}
+
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border,#e5e7eb);border-radius:999px;}
+  .muted{color:var(--muted,#64748b);font-size:13px;}
+  .hr{height:1px;background:var(--border,#e5e7eb);margin:14px 0;}
+
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+  .btn{
+    border:1px solid transparent;
+    background:var(--primary,#111827);
+    color:var(--primaryText,#fff);
+    padding:11px 14px;
+    border-radius:12px;
+    cursor:pointer;
+    font-weight:600;
+    text-decoration:none;
+    display:inline-block;
+  }
+  .btn.secondary{
+    background:#fff;
+    color:var(--text,#0f172a);
+    border-color:var(--border,#e5e7eb);
+  }
+
+  .badge{font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;border:1px solid var(--border,#e5e7eb);background:#fff;}
+  .badge.ok{border-color:rgba(22,163,74,.35);background:rgba(22,163,74,.08);color:#166534;}
+  .badge.warn{border-color:rgba(234,179,8,.35);background:rgba(234,179,8,.08);color:#854d0e;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <div class="card" style="margin-bottom:16px;">
+    <h1 class="h1">Driver Dashboard</h1>
+    <p class="sub">Welcome back, {{ request.session.user_name }}. Manage your availability and active rides here.</p>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: ACTIVE RIDE -->
+    <div class="card">
+      <div class="section-title">Active Ride</div>
+      <div class="pill" style="margin-bottom:12px;">
+        <span class="badge warn">No active ride</span>
+        <span class="muted">Stay online to receive new requests.</span>
+      </div>
+
+      <div class="section-title">Incoming Requests</div>
+      <div class="muted" style="line-height:1.55;">
+        Requests will appear here with pickup, dropoff, and passenger details.
+      </div>
+
+      <div class="actions">
+        <button class="btn" type="button" disabled>Accept Request</button>
+        <button class="btn secondary" type="button" disabled>Decline</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: STATUS / SUMMARY -->
+    <div class="card">
+      <div class="section-title">Driver Status</div>
+      <div class="pill" style="margin-bottom:12px;">
+        <span class="badge ok">Online</span>
+        <span class="muted">Ready to receive rides.</span>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="section-title">Quick Summary</div>
+      <div class="muted" style="line-height:1.55;">
+        <div><b>Today’s rides:</b> 0</div>
+        <div><b>Earnings:</b> $0.00</div>
+        <div><b>Rating:</b> 5.0</div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="section-title">Actions</div>
+      <div class="actions">
+        <a class="btn secondary" href="{% url 'accounts:home' %}">Return Home</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

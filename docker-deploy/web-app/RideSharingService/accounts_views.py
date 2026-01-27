@@ -84,11 +84,43 @@ def logout_view(request):
 
 @login_required_custom
 def home(request):
+    is_driver = bool(request.session.get("is_driver"))
+    if is_driver:
+        return redirect("/accounts/driver/")
+    return redirect("/accounts/request-ride/")
+
+
+@login_required_custom
+@require_http_methods(["GET"])
+def rider_home(request):
     context = {
-        'user_name': request.session.get('user_name'),
-        'user_email': request.session.get('user_email'),
+        "user_name": request.session.get("user_name"),
+        "user_email": request.session.get("user_email"),
+        "is_driver": bool(request.session.get("is_driver")),
     }
     return render(request, "home.html", context)
+
+
+@login_required_custom
+@require_http_methods(["GET", "POST"])
+def request_ride(request):
+    if request.session.get("is_driver"):
+        return redirect("/accounts/driver/")
+    if request.method == "POST":
+        messages.success(request, "Ride request submitted. Looking for drivers now.")
+    return render(request, "request_ride.html")
+
+
+@login_required_custom
+@require_http_methods(["GET"])
+def driver_home(request):
+    if not request.session.get("is_driver"):
+        return redirect("/accounts/request-ride/")
+    context = {
+        "user_name": request.session.get("user_name"),
+        "user_email": request.session.get("user_email"),
+    }
+    return render(request, "driver_home.html", context)
 
 
 @login_required_custom
@@ -178,7 +210,7 @@ def settings(request):
         request.session["is_driver"] = user.is_driver
 
         messages.success(request, "Settings saved successfully!")
-        return redirect("/accounts/settings/")
+        return redirect("/accounts/home/")
 
     context = {
         'user_name': user.name,

@@ -13,6 +13,20 @@
     }
     .content h2 { color:#2c3e50; margin-bottom: 0.5rem; }
     .content p { color:#555; }
+    .actions { margin-top: 1.5rem; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+    .action-btn {
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+      background: #111827;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .action-btn.secondary {
+      background: #fff;
+      color: #111827;
+    }
   </style>
 {% endblock %}
 
@@ -20,5 +34,12 @@
   <div class="content">
     <h2>Welcome to Ride Sharing Service</h2>
     <p>You are logged in.</p>
+    <div class="actions">
+      {% if is_driver %}
+        <a class="action-btn" href="{% url 'accounts:driver_home' %}">Go to Driver Page</a>
+      {% else %}
+        <a class="action-btn" href="{% url 'accounts:request_ride' %}">Go to User Page</a>
+      {% endif %}
+    </div>
   </div>
 {% endblock %}
