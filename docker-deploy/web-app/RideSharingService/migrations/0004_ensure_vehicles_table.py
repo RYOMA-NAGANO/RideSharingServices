@@ -16,7 +16,6 @@ class Migration(migrations.Migration):
             CREATE TABLE IF NOT EXISTS vehicles (
                 vehicle_id SERIAL PRIMARY KEY,
                 user_id integer UNIQUE REFERENCES "user"(user_id) ON DELETE CASCADE,
-                session varchar(100) NOT NULL,
                 vehicle_number varchar(20) NOT NULL,
                 vehicle_type varchar(100) NOT NULL,
                 max_passengers integer NOT NULL,

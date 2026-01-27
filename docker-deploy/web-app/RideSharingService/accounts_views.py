@@ -166,11 +166,11 @@ def settings(request):
                     "Vehicle table is missing. Please run migrations and try again.",
                 )
                 return redirect("/accounts/settings/")
-        else:
-            try:
-                Vehicle.objects.filter(user=user).delete()
-            except ProgrammingError:
-                pass
+        # else:
+        #     try:
+        #         Vehicle.objects.filter(user=user).delete()
+        #     except ProgrammingError:
+        #         pass
 
         user.save()
         
