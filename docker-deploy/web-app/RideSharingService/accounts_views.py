@@ -6,6 +6,7 @@ from django.db.utils import ProgrammingError
 
 from .models import UserAccount, Vehicle
 from .accounts_forms import SignUpForm, LoginForm
+from .common_choices import VEHICLE_TYPE_CHOICES, MAX_PASSENGER_CHOICES
 
 
 def _is_logged_in(request) -> bool:
@@ -128,20 +129,8 @@ def driver_home(request):
 def settings(request):
     user_id = request.session.get("user_id")
     user = UserAccount.objects.get(user_id=user_id)
-    vehicle_type_options = [
-        "Sedan",
-        "SUV",
-        "Hatchback",
-        "Coupe",
-        "Convertible",
-        "Minivan",
-        "Pickup Truck",
-        "Van",
-        "Wagon",
-        "Motorcycle",
-        "Other",
-    ]
-    max_passenger_options = list(range(1, 11))
+    vehicle_type_options = VEHICLE_TYPE_CHOICES
+    max_passenger_options = MAX_PASSENGER_CHOICES
 
     if request.method == "POST":
         name = request.POST.get("name", "").strip()

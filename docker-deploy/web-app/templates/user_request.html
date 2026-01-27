@@ -1,0 +1,67 @@
+{# templates/user_request.html #}
+{% extends "authed_base.html" %}
+{% load static %}
+{% block title %}Request a Ride{% endblock %}
+
+{% block content %}
+<div style="max-width:700px;margin:60px auto;padding:16px;">
+  <div style="background:#fff;border-radius:12px;padding:28px;box-shadow:0 8px 20px rgba(0,0,0,0.06);">
+    <h1 style="font-size:22px;margin-bottom:8px;">Request a Ride</h1>
+    <p style="color:#6b7280;margin-bottom:18px;">Fill in destination, required arrival time, and the number of passengers in your party.</p>
+
+    {% if messages %}
+      <ul>
+        {% for message in messages %}
+          <li>{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label>Destination address</label><br>
+          {{ form.destination }}
+          {% if form.destination.errors %}<div style="color:red">{{ form.destination.errors }}</div>{% endif %}
+        </div>
+
+        <div>
+          <label>Required arrival (date & time)</label><br>
+          {{ form.required_arrival }}
+          {% if form.required_arrival.errors %}<div style="color:red">{{ form.required_arrival.errors }}</div>{% endif %}
+        </div>
+
+        <div>
+          <label>Total passengers (your party)</label><br>
+          {{ form.owner_party_size }}
+          {% if form.owner_party_size.errors %}<div style="color:red">{{ form.owner_party_size.errors }}</div>{% endif %}
+        </div>
+
+        <div>
+          <label>Preferred vehicle type (optional)</label><br>
+          {{ form.vehicle_type }}
+          {% if form.vehicle_type.errors %}<div style="color:red">{{ form.vehicle_type.errors }}</div>{% endif %}
+        </div>
+
+        <div>
+          <label>Special requests (optional)</label><br>
+          {{ form.special_requests }}
+          {% if form.special_requests.errors %}<div style="color:red">{{ form.special_requests.errors }}</div>{% endif %}
+        </div>
+
+        <div>
+          <label>{{ form.allow_share }} Allow other passengers to join this ride</label>
+        </div>
+
+        <div style="margin-top:8px;">
+          <button type="submit" style="padding:12px 18px;border-radius:10px;background:#111827;color:#fff;border:none;font-weight:600;">
+            Create Ride Request
+          </button>
+          <a href="{% url 'home' %}" style="margin-left:12px;color:#111827;text-decoration:underline;">Cancel</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

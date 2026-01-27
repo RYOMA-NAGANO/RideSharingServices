@@ -23,4 +23,5 @@ urlpatterns = [
     path("accounts/", include("RideSharingService.accounts_urls")),
     path("", home, name="home"), 
     path("home/", home, name="home"),
+    path("user/", include("RideSharingService.user_urls")),
 ]

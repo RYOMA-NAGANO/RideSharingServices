@@ -11,7 +11,6 @@ class Ride(models.Model):
     """
     ride_id = models.AutoField(primary_key=True)
 
-    # 在模型里用 vehicle 更语义化；db_column 保持数据库列名为 vehicle_id
     vehicle = models.ForeignKey(
         'Vehicle',
         on_delete=models.SET_NULL,
@@ -53,9 +52,6 @@ class Ride(models.Model):
 
 
 class RideParticipant(models.Model):
-    """
-
-    """
     ROLE_OWNER = 'OWNER'
     ROLE_SHARER = 'SHARER'
     ROLE_DRIVER = 'DRIVER'
