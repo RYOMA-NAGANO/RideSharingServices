@@ -108,7 +108,7 @@ def request_ride(request):
         return redirect("/accounts/driver/")
     if request.method == "POST":
         messages.success(request, "Ride request submitted. Looking for drivers now.")
-    return render(request, "request_ride.html")
+    return render(request, "user_home.html")
 
 
 @login_required_custom
