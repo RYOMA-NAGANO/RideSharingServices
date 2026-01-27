@@ -1,3 +1,3 @@
-from .accounts_models import UserAccount
+from .accounts_models import UserAccount, Vehicle
 
-__all__ = ["UserAccount"]
+__all__ = ["UserAccount", "Vehicle"]
