@@ -16,10 +16,10 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
-from RideSharingService.accounts_views import home
+from .accounts_views import home
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("RideSharingService.accounts_urls")),
-    path("", home, name="home"),
+    path("/home", home, name="home"),
 ]

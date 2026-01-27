@@ -42,7 +42,7 @@ def signup(request):
                 request.session["user_email"] = user.email
                 request.session["user_name"] = user.name
                 request.session["is_driver"] = user.is_driver
-                return redirect("/")
+                return redirect("/home")
     else:
         form = SignUpForm()
 
@@ -69,7 +69,7 @@ def login_view(request):
                 request.session["user_email"] = user.email
                 request.session["user_name"] = user.name
                 request.session["is_driver"] = user.is_driver
-                return redirect("/")
+                return redirect("/home")
     else:
         form = LoginForm()
 
@@ -87,7 +87,7 @@ def home(request):
     is_driver = bool(request.session.get("is_driver"))
     if is_driver:
         return redirect("/accounts/driver/")
-    return redirect("/accounts/request-ride/")
+    return redirect("/accounts/user/")
 
 
 @login_required_custom
@@ -115,7 +115,7 @@ def request_ride(request):
 @require_http_methods(["GET"])
 def driver_home(request):
     if not request.session.get("is_driver"):
-        return redirect("/accounts/request-ride/")
+        return redirect("/accounts/user/")
     context = {
         "user_name": request.session.get("user_name"),
         "user_email": request.session.get("user_email"),
@@ -198,19 +198,13 @@ def settings(request):
                     "Vehicle table is missing. Please run migrations and try again.",
                 )
                 return redirect("/accounts/settings/")
-        # else:
-        #     try:
-        #         Vehicle.objects.filter(user=user).delete()
-        #     except ProgrammingError:
-        #         pass
-
         user.save()
         
         request.session["user_name"] = user.name
         request.session["is_driver"] = user.is_driver
 
         messages.success(request, "Settings saved successfully!")
-        return redirect("/accounts/home/")
+        return redirect("/home")
 
     context = {
         'user_name': user.name,
