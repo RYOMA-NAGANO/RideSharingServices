@@ -18,20 +18,30 @@ class RideRequestForm(forms.Form):
 
     required_arrival = forms.DateTimeField(
         label="Required arrival (date & time)",
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local", "class": "form-input"}),
-        help_text="Pick a date and time when you (the owner) must arrive at the destination."
+        input_formats=["%Y-%m-%d %H:%M"],
+        widget=forms.DateTimeInput(
+            format="%Y-%m-%d %H:%M",
+            attrs={
+                "type": "text",
+                "class": "form-input js-datetime",
+                "placeholder": "YYYY-MM-DD HH:MM",
+                "inputmode": "numeric",
+                "lang": "en-US",
+            },
+        ),
+        help_text="Enter date & time in English format: YYYY-MM-DD HH:MM."
     )
 
     owner_party_size = forms.ChoiceField(
         label="Total passengers (your party)",
-        choices=MAX_PASSENGER_CHOICES,
+        choices=[(n, n) for n in MAX_PASSENGER_CHOICES],
         initial="1",
         widget=forms.Select(attrs={"class": "form-input"})
     )
 
     vehicle_type = forms.ChoiceField(
         label="Preferred vehicle type (optional)",
-        choices=VEHICLE_TYPE_CHOICES,
+        choices=[("", "Select a vehicle type")] + [(option, option) for option in VEHICLE_TYPE_CHOICES],
         required=False,
         widget=forms.Select(attrs={"class": "form-input"})
     )
