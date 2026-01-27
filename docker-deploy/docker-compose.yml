@@ -11,6 +11,8 @@ services:
             - data-volume:/var/lib/postgresql/data
       ports:
             - "5432:5432"
+      security_opt:
+        - apparmor:unconfined
   web-init:
       build: ./web-app
       command: /code/initserver.sh
@@ -18,6 +20,8 @@ services:
         - ./web-app:/code
       depends_on:
         - db
+      security_opt:
+        - apparmor:unconfined
   web:
       build: ./web-app
       user: nobody
@@ -28,6 +32,8 @@ services:
         - "8000"
       depends_on:
         - web-init
+      security_opt:
+        - apparmor:unconfined
   nginx:
      image: nginx:latest
      ports:
@@ -36,5 +42,7 @@ services:
        - ./nginx/config:/etc/nginx/conf.d
      depends_on:
        - web
+     security_opt:
+       - apparmor:unconfined
 volumes:
    data-volume:
