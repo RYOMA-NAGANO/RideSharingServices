@@ -305,11 +305,18 @@ def driver_search(request):
 
         type_matches = (not ride.vehicle_type) or (ride.vehicle_type == vehicle.vehicle_type)
         capacity_ok = current_total <= vehicle.max_passengers
+        special_required = (ride.special_vehicle_info or "").strip()
+        vehicle_special = (vehicle.special_vehicle_info or "").strip()
+        special_matches = (not special_required) or (special_required.lower() in vehicle_special.lower())
 
         ride.current_total_passengers = current_total
         ride.type_matches = type_matches
         ride.capacity_ok = capacity_ok
-        ride.can_accept = type_matches and capacity_ok
+        ride.special_matches = special_matches
+        ride.can_accept = type_matches and capacity_ok and special_matches
+
+        if not ride.can_accept:
+            continue
         results.append(ride)
 
     context.update({
@@ -450,11 +457,29 @@ def ride_history(request):
                 messages.error(request, "Please correct the ride update fields.")
                 return redirect("/history/")
 
-            ride.departure = form.cleaned_data["departure"].strip()
-            ride.destination = form.cleaned_data["destination"].strip()
-            ride.start_time = form.cleaned_data["required_arrival"]
-            ride.vehicle_type = form.cleaned_data.get("vehicle_type") or ""
-            ride.special_vehicle_info = form.cleaned_data.get("special_requests") or ""
+            new_departure = form.cleaned_data["departure"].strip()
+            new_destination = form.cleaned_data["destination"].strip()
+            new_start_time = form.cleaned_data["required_arrival"]
+            new_vehicle_type = form.cleaned_data.get("vehicle_type") or ""
+            new_special_requests = form.cleaned_data.get("special_requests") or ""
+
+            changed_fields = []
+            if ride.departure != new_departure:
+                changed_fields.append("departure address")
+            if ride.destination != new_destination:
+                changed_fields.append("destination address")
+            if ride.start_time != new_start_time:
+                changed_fields.append("required arrival time")
+            if ride.vehicle_type != new_vehicle_type:
+                changed_fields.append("vehicle type")
+            if (ride.special_vehicle_info or "") != new_special_requests:
+                changed_fields.append("special requests")
+
+            ride.departure = new_departure
+            ride.destination = new_destination
+            ride.start_time = new_start_time
+            ride.vehicle_type = new_vehicle_type
+            ride.special_vehicle_info = new_special_requests
             ride.allow_share = bool(form.cleaned_data.get("allow_share", False))
             ride.save()
 
@@ -463,6 +488,21 @@ def ride_history(request):
                 role=RideParticipant.ROLE_OWNER,
                 user_id=user_id,
             ).update(number=form.cleaned_data["owner_party_size"])
+
+            # Cancel existing sharers when the owner updates the ride request.
+            reason = ""
+            if changed_fields:
+                reason = "Owner edited " + ", ".join(changed_fields)
+            RideParticipant.objects.filter(
+                ride=ride,
+                role=RideParticipant.ROLE_SHARER,
+            ).exclude(
+                status=RideStatus.CANCELLED
+            ).update(
+                status=RideStatus.CANCELLED,
+                cancelled_by_owner=True,
+                cancelled_reason=reason,
+            )
 
             messages.success(request, "Ride request updated.")
             return redirect("/history/")
@@ -503,7 +543,11 @@ def ride_history(request):
                 messages.error(request, "Sharers can only cancel while the ride is open.")
                 return redirect("/history/")
 
-            sharer_qs.update(status=RideStatus.CANCELLED)
+            sharer_qs.update(
+                status=RideStatus.CANCELLED,
+                cancelled_by_owner=False,
+                cancelled_reason="",
+            )
             messages.success(request, "Your sharing request has been cancelled.")
             return redirect("/history/")
 
@@ -516,7 +560,11 @@ def ride_history(request):
                 return redirect("/history/")
             ride.status = RideStatus.CANCELLED
             ride.save()
-            RideParticipant.objects.filter(ride=ride).update(status=RideStatus.CANCELLED)
+            RideParticipant.objects.filter(ride=ride).update(
+                status=RideStatus.CANCELLED,
+                cancelled_by_owner=True,
+                cancelled_reason="Owner cancelled the ride",
+            )
             messages.success(request, "Ride cancelled.")
             return redirect("/history/")
 
@@ -541,13 +589,25 @@ def ride_history(request):
         is_owner_role = RideParticipant.ROLE_OWNER in roles
 
         participant_status = ride.status
+        cancelled_by_owner = False
+        cancelled_reason = ""
         if user_participants:
             latest_participant = sorted(user_participants, key=lambda p: p.id, reverse=True)[0]
             participant_status = latest_participant.status
+            cancelled_by_owner = bool(latest_participant.cancelled_by_owner)
+            cancelled_reason = (latest_participant.cancelled_reason or "").strip()
 
-        status_label = "CANCELLED"
-        if participant_status == RideStatus.CANCELLED and ride.status != RideStatus.CANCELLED:
-            status_label = "CANCELLED (YOU)"
+        if ride.status == RideStatus.CANCELLED:
+            status_label = "CANCELLED BY OWNER"
+        elif participant_status == RideStatus.CANCELLED:
+            if cancelled_by_owner:
+                status_label = "CANCELLED BY OWNER"
+                if cancelled_reason:
+                    status_label = f"CANCELLED BY OWNER EDITING {cancelled_reason.upper()}"
+            else:
+                status_label = "CANCELLED (YOU)"
+        else:
+            status_label = "CANCELLED"
 
         is_cancelled = participant_status == RideStatus.CANCELLED or ride.status == RideStatus.CANCELLED
         ride_context = {
@@ -559,7 +619,9 @@ def ride_history(request):
             "can_cancel_share": bool(is_sharer_role and ride.status == RideStatus.OPEN),
             "can_complete": ride.status == RideStatus.CONFIRMED and is_driver_role,
             "status_label": status_label,
-            "user_cancelled": participant_status == RideStatus.CANCELLED and ride.status != RideStatus.CANCELLED,
+            "user_cancelled": participant_status == RideStatus.CANCELLED
+            and not cancelled_by_owner
+            and ride.status != RideStatus.CANCELLED,
             "is_cancelled": is_cancelled,
         }
 

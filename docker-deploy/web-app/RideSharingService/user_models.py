@@ -77,6 +77,8 @@ class RideParticipant(models.Model):
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default=ROLE_OWNER, null=False)
     number = models.PositiveIntegerField(default=1, null=False)
     status = models.CharField(max_length=20, choices=RideStatus.choices, default=RideStatus.OPEN, null=False)
+    cancelled_by_owner = models.BooleanField(default=False)
+    cancelled_reason = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
         db_table = 'ride_participants'
