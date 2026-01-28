@@ -1,5 +1,7 @@
 from django import forms
+from django.conf import settings
 from django.contrib import messages
+from django.core.mail import send_mail
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
 
@@ -13,6 +15,58 @@ from django.db.models import Q, Sum
 
 from django.utils import timezone
 
+
+def send_ride_confirmed_emails(ride):
+    participants = RideParticipant.objects.filter(
+        ride=ride,
+        role__in=[RideParticipant.ROLE_OWNER, RideParticipant.ROLE_SHARER],
+    ).exclude(
+        status=RideStatus.CANCELLED
+    ).select_related("user")
+
+    emails = sorted({p.user.email for p in participants if p.user and p.user.email})
+    if not emails:
+        return
+
+    subject = f"Ride {ride.ride_id} confirmed"
+    body = (
+        "Your ride has been confirmed by a driver.\n\n"
+        f"Ride ID: {ride.ride_id}\n"
+        f"Departure: {ride.departure}\n"
+        f"Destination: {ride.destination}\n"
+        f"Start time: {ride.start_time}\n"
+    )
+    send_mail(
+        subject,
+        body,
+        settings.DEFAULT_FROM_EMAIL,
+        emails,
+        fail_silently=True,
+    )
+
+
+def send_sharer_cancellation_emails(ride, sharer_emails, reason):
+    emails = sorted({email for email in sharer_emails if email})
+    if not emails:
+        return
+
+    subject = f"Ride {ride.ride_id} sharing cancelled"
+    body = (
+        "Your sharing request has been cancelled because the ride was updated by the owner.\n\n"
+        f"Ride ID: {ride.ride_id}\n"
+        f"Departure: {ride.departure}\n"
+        f"Destination: {ride.destination}\n"
+        f"Start time: {ride.start_time}\n"
+    )
+    if reason:
+        body += f"\nReason: {reason}\n"
+    send_mail(
+        subject,
+        body,
+        settings.DEFAULT_FROM_EMAIL,
+        emails,
+        fail_silently=True,
+    )
 
 @login_required_custom
 @require_http_methods(["GET", "POST"])
@@ -382,6 +436,8 @@ def accept_ride(request, ride_id):
         defaults={"number": 1, "status": RideStatus.CONFIRMED},
     )
 
+    send_ride_confirmed_emails(ride)
+
     messages.success(request, "Ride accepted and confirmed.")
     return redirect("/history/")
 
@@ -475,6 +531,15 @@ def ride_history(request):
             if (ride.special_vehicle_info or "") != new_special_requests:
                 changed_fields.append("special requests")
 
+            sharer_emails = list(
+                RideParticipant.objects.filter(
+                    ride=ride,
+                    role=RideParticipant.ROLE_SHARER,
+                ).exclude(
+                    status=RideStatus.CANCELLED
+                ).select_related("user").values_list("user__email", flat=True)
+            )
+
             ride.departure = new_departure
             ride.destination = new_destination
             ride.start_time = new_start_time
@@ -503,6 +568,8 @@ def ride_history(request):
                 cancelled_by_owner=True,
                 cancelled_reason=reason,
             )
+
+            send_sharer_cancellation_emails(ride, sharer_emails, reason)
 
             messages.success(request, "Ride request updated.")
             return redirect("/history/")

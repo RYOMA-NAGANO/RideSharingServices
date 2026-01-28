@@ -9,13 +9,13 @@ from .accounts_forms import SignUpForm, LoginForm
 from .common_choices import VEHICLE_TYPE_CHOICES, MAX_PASSENGER_CHOICES
 
 
-def _is_logged_in(request) -> bool:
+def is_logged_in(request) -> bool:
     return bool(request.session.get("user_id"))
 
 
 def login_required_custom(view_func):
     def wrapper(request, *args, **kwargs):
-        if not _is_logged_in(request):
+        if not is_logged_in(request):
             return redirect("/accounts/login/")
         return view_func(request, *args, **kwargs)
     return wrapper
