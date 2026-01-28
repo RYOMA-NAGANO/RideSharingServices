@@ -3,10 +3,11 @@ from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
 
-from .accounts_models import UserAccount
+from .accounts_models import UserAccount, Vehicle
 from .accounts_views import login_required_custom
 from .user_forms import RideRequestForm
 from .user_models import Ride, RideParticipant, RideStatus
+from .common_choices import VEHICLE_TYPE_CHOICES
 
 from django.db.models import Q, Sum
 
@@ -113,8 +114,11 @@ def search_shared_rides(request):
     except ValueError:
         passengers = 1
 
-    # don't allow completely empty searches (enforced previously)
-    if not (departure or destination or earliest or latest or passengers_raw):
+    # Only validate after a search attempt
+    if not request.GET:
+        return render(request, "user_search.html", context)
+
+    if not (departure and destination and earliest and latest and passengers_raw):
         context['form_errors'] = "Please fill all search fields to run the search."
         return render(request, "user_search.html", context)
 
@@ -146,7 +150,13 @@ def search_shared_rides(request):
         if ride.start_time < now:
             continue
 
-        participants_agg = RideParticipant.objects.filter(ride=ride).exclude(status__in=[RideStatus.CANCELLED, RideStatus.CLOSED]).aggregate(total=Sum('number'))
+        participants_agg = RideParticipant.objects.filter(
+            ride=ride
+        ).exclude(
+            status__in=[RideStatus.CANCELLED, RideStatus.CLOSED]
+        ).exclude(
+            role=RideParticipant.ROLE_DRIVER
+        ).aggregate(total=Sum('number'))
         current_total = participants_agg['total'] or 0
 
         # skip if user already in this ride (so they don't join again)
@@ -219,7 +229,13 @@ def join_ride(request, ride_id):
         return redirect("search_shared_rides")
 
     # compute current_total again
-    participants_agg = RideParticipant.objects.filter(ride=ride).exclude(status__in=[RideStatus.CANCELLED, RideStatus.CLOSED]).aggregate(total=Sum('number'))
+    participants_agg = RideParticipant.objects.filter(
+        ride=ride
+    ).exclude(
+        status__in=[RideStatus.CANCELLED, RideStatus.CLOSED]
+    ).exclude(
+        role=RideParticipant.ROLE_DRIVER
+    ).aggregate(total=Sum('number'))
     current_total = participants_agg['total'] or 0
 
     # check duplicate
@@ -253,3 +269,314 @@ def join_ride(request, ride_id):
 
     messages.success(request, "You have successfully joined the ride.")
     return redirect("/history")
+
+
+@login_required_custom
+@require_http_methods(["GET"])
+def driver_search(request):
+    if not request.session.get("is_driver"):
+        return redirect("/accounts/user/")
+
+    user_id = request.session.get("user_id")
+    context = {
+        "user_name": request.session.get("user_name"),
+        "user_email": request.session.get("user_email"),
+    }
+
+    vehicle = Vehicle.objects.filter(user_id=user_id, is_valid=True).order_by("-vehicle_id").first()
+    if not vehicle:
+        context["form_errors"] = "Please complete your driver settings and vehicle info first."
+        context["rides"] = []
+        return render(request, "driver_search.html", context)
+
+    rides = Ride.objects.filter(status=RideStatus.OPEN).select_related("owner")
+    results = []
+    for ride in rides:
+        if ride.owner_id == user_id:
+            continue
+        participants_agg = RideParticipant.objects.filter(
+            ride=ride
+        ).exclude(
+            status__in=[RideStatus.CANCELLED, RideStatus.CLOSED]
+        ).exclude(
+            role=RideParticipant.ROLE_DRIVER
+        ).aggregate(total=Sum("number"))
+        current_total = participants_agg["total"] or 0
+
+        type_matches = (not ride.vehicle_type) or (ride.vehicle_type == vehicle.vehicle_type)
+        capacity_ok = current_total <= vehicle.max_passengers
+
+        ride.current_total_passengers = current_total
+        ride.type_matches = type_matches
+        ride.capacity_ok = capacity_ok
+        ride.can_accept = type_matches and capacity_ok
+        results.append(ride)
+
+    context.update({
+        "rides": results,
+        "vehicle": vehicle,
+    })
+    return render(request, "driver_search.html", context)
+
+
+@login_required_custom
+@require_http_methods(["POST"])
+def accept_ride(request, ride_id):
+    if not request.session.get("is_driver"):
+        return redirect("/accounts/user/")
+
+    user_id = request.session.get("user_id")
+    ride = get_object_or_404(Ride, pk=ride_id)
+
+    if ride.status != RideStatus.OPEN:
+        messages.error(request, "This ride is not open for acceptance.")
+        return redirect("/driver/search/")
+
+    if ride.owner_id == user_id:
+        messages.error(request, "You cannot accept your own ride.")
+        return redirect("/driver/search/")
+
+    vehicle = Vehicle.objects.filter(user_id=user_id, is_valid=True).order_by("-vehicle_id").first()
+    if not vehicle:
+        messages.error(request, "Please complete your driver settings and vehicle info first.")
+        return redirect("/accounts/settings/")
+
+    if ride.vehicle_type and ride.vehicle_type != vehicle.vehicle_type:
+        messages.error(request, "This ride does not match your vehicle type.")
+        return redirect("/driver/search/")
+
+    participants_agg = RideParticipant.objects.filter(
+        ride=ride
+    ).exclude(
+        status__in=[RideStatus.CANCELLED, RideStatus.CLOSED]
+    ).exclude(
+        role=RideParticipant.ROLE_DRIVER
+    ).aggregate(total=Sum("number"))
+    current_total = participants_agg["total"] or 0
+
+    if current_total > vehicle.max_passengers:
+        messages.error(request, "Your vehicle cannot fit this ride's passengers.")
+        return redirect("/driver/search/")
+
+    ride.vehicle = vehicle
+    ride.status = RideStatus.CONFIRMED
+    ride.save()
+
+    RideParticipant.objects.filter(
+        ride=ride
+    ).exclude(
+        status=RideStatus.CANCELLED
+    ).update(status=RideStatus.CONFIRMED)
+
+    RideParticipant.objects.get_or_create(
+        ride=ride,
+        user_id=user_id,
+        role=RideParticipant.ROLE_DRIVER,
+        defaults={"number": 1, "status": RideStatus.CONFIRMED},
+    )
+
+    messages.success(request, "Ride accepted and confirmed.")
+    return redirect("/history/")
+
+
+def _build_participant_summary(ride):
+    participants = list(
+        RideParticipant.objects.filter(ride=ride).select_related("user").order_by("id")
+    )
+
+    latest_by_user_role = {}
+    for p in participants:
+        latest_by_user_role[(p.user_id, p.role)] = p
+
+    unique_participants = list(latest_by_user_role.values())
+    active_participants = [p for p in unique_participants if p.status != RideStatus.CANCELLED]
+
+    def _split(rows):
+        owner = next((p for p in rows if p.role == RideParticipant.ROLE_OWNER), None)
+        driver = next((p for p in rows if p.role == RideParticipant.ROLE_DRIVER), None)
+        sharers = [p for p in rows if p.role == RideParticipant.ROLE_SHARER]
+        return owner, driver, sharers
+
+    owner, driver, sharers = _split(active_participants)
+    all_owner, all_driver, all_sharers = _split(unique_participants)
+
+    total_passengers = sum(
+        p.number for p in active_participants if p.role != RideParticipant.ROLE_DRIVER
+    )
+    total_all_passengers = sum(
+        p.number for p in unique_participants if p.role != RideParticipant.ROLE_DRIVER
+    )
+    return {
+        "participants": active_participants,
+        "owner": owner,
+        "driver": driver,
+        "sharers": sharers,
+        "all_owner": all_owner,
+        "all_driver": all_driver,
+        "all_sharers": all_sharers,
+        "total_passengers": total_passengers,
+        "total_all_passengers": total_all_passengers,
+    }
+
+
+@login_required_custom
+@require_http_methods(["GET", "POST"])
+def ride_history(request):
+    user_id = request.session.get("user_id")
+    is_driver = bool(request.session.get("is_driver"))
+    context = {
+        "user_name": request.session.get("user_name"),
+        "user_email": request.session.get("user_email"),
+        "is_driver": is_driver,
+        "passenger_range": list(range(1, 11)),
+        "vehicle_type_options": VEHICLE_TYPE_CHOICES,
+    }
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        ride_id = request.POST.get("ride_id")
+        ride = get_object_or_404(Ride, pk=ride_id)
+
+        if action == "update_ride":
+            if ride.owner_id != user_id:
+                messages.error(request, "Only the ride owner can update this ride.")
+                return redirect("/history/")
+            if ride.status != RideStatus.OPEN:
+                messages.error(request, "Only open rides can be updated.")
+                return redirect("/history/")
+
+            form = RideRequestForm(request.POST)
+            if not form.is_valid():
+                messages.error(request, "Please correct the ride update fields.")
+                return redirect("/history/")
+
+            ride.departure = form.cleaned_data["departure"].strip()
+            ride.destination = form.cleaned_data["destination"].strip()
+            ride.start_time = form.cleaned_data["required_arrival"]
+            ride.vehicle_type = form.cleaned_data.get("vehicle_type") or ""
+            ride.special_vehicle_info = form.cleaned_data.get("special_requests") or ""
+            ride.allow_share = bool(form.cleaned_data.get("allow_share", False))
+            ride.save()
+
+            RideParticipant.objects.filter(
+                ride=ride,
+                role=RideParticipant.ROLE_OWNER,
+                user_id=user_id,
+            ).update(number=form.cleaned_data["owner_party_size"])
+
+            messages.success(request, "Ride request updated.")
+            return redirect("/history/")
+
+        if action == "complete_ride":
+            is_driver_participant = RideParticipant.objects.filter(
+                ride=ride,
+                user_id=user_id,
+                role=RideParticipant.ROLE_DRIVER,
+            ).exists()
+            if not is_driver_participant:
+                messages.error(request, "Only the assigned driver can complete this ride.")
+                return redirect("/history/")
+            if ride.status != RideStatus.CONFIRMED:
+                messages.error(request, "Only confirmed rides can be marked complete.")
+                return redirect("/history/")
+
+            ride.status = RideStatus.CLOSED
+            ride.save()
+            RideParticipant.objects.filter(
+                ride=ride
+            ).exclude(
+                status=RideStatus.CANCELLED
+            ).update(status=RideStatus.CLOSED)
+            messages.success(request, "Ride marked as complete.")
+            return redirect("/history/")
+
+        if action == "cancel_share":
+            sharer_qs = RideParticipant.objects.filter(
+                ride=ride,
+                user_id=user_id,
+                role=RideParticipant.ROLE_SHARER,
+            )
+            if not sharer_qs.exists():
+                messages.error(request, "Only sharers can cancel their ride request.")
+                return redirect("/history/")
+            if ride.status != RideStatus.OPEN:
+                messages.error(request, "Sharers can only cancel while the ride is open.")
+                return redirect("/history/")
+
+            sharer_qs.update(status=RideStatus.CANCELLED)
+            messages.success(request, "Your sharing request has been cancelled.")
+            return redirect("/history/")
+
+        if action == "cancel_ride":
+            if ride.owner_id != user_id:
+                messages.error(request, "Only the ride owner can cancel this ride.")
+                return redirect("/history/")
+            if ride.status != RideStatus.OPEN:
+                messages.error(request, "Only open rides can be cancelled.")
+                return redirect("/history/")
+            ride.status = RideStatus.CANCELLED
+            ride.save()
+            RideParticipant.objects.filter(ride=ride).update(status=RideStatus.CANCELLED)
+            messages.success(request, "Ride cancelled.")
+            return redirect("/history/")
+
+    all_rides = Ride.objects.filter(
+        participants__user_id=user_id
+    ).select_related("owner", "vehicle").distinct()
+
+    open_rides = []
+    confirmed_rides = []
+    closed_rides = []
+    cancelled_rides = []
+
+    for ride in all_rides:
+        summary = _build_participant_summary(ride)
+        user_participants = list(RideParticipant.objects.filter(ride=ride, user_id=user_id))
+        roles = []
+        for p in user_participants:
+            if p.role not in roles:
+                roles.append(p.role)
+        is_driver_role = RideParticipant.ROLE_DRIVER in roles
+        is_sharer_role = RideParticipant.ROLE_SHARER in roles
+        is_owner_role = RideParticipant.ROLE_OWNER in roles
+
+        participant_status = ride.status
+        if user_participants:
+            latest_participant = sorted(user_participants, key=lambda p: p.id, reverse=True)[0]
+            participant_status = latest_participant.status
+
+        status_label = "CANCELLED"
+        if participant_status == RideStatus.CANCELLED and ride.status != RideStatus.CANCELLED:
+            status_label = "CANCELLED (YOU)"
+
+        is_cancelled = participant_status == RideStatus.CANCELLED or ride.status == RideStatus.CANCELLED
+        ride_context = {
+            "ride": ride,
+            "summary": summary,
+            "roles": roles,
+            "can_edit": ride.status == RideStatus.OPEN and is_owner_role,
+            "can_cancel": ride.status == RideStatus.OPEN and is_owner_role,
+            "can_cancel_share": bool(is_sharer_role and ride.status == RideStatus.OPEN),
+            "can_complete": ride.status == RideStatus.CONFIRMED and is_driver_role,
+            "status_label": status_label,
+            "user_cancelled": participant_status == RideStatus.CANCELLED and ride.status != RideStatus.CANCELLED,
+            "is_cancelled": is_cancelled,
+        }
+
+        if is_cancelled:
+            cancelled_rides.append(ride_context)
+        elif ride.status == RideStatus.OPEN:
+            open_rides.append(ride_context)
+        elif ride.status == RideStatus.CONFIRMED:
+            confirmed_rides.append(ride_context)
+        elif ride.status == RideStatus.CLOSED:
+            closed_rides.append(ride_context)
+
+    context.update({
+        "open_rides": open_rides,
+        "confirmed_rides": confirmed_rides,
+        "closed_rides": closed_rides,
+        "cancelled_rides": cancelled_rides,
+    })
+
+    return render(request, "ride_history.html", context)

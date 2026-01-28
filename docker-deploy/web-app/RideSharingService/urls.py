@@ -17,6 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from .accounts_views import home
+from . import user_views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -24,4 +25,7 @@ urlpatterns = [
     path("", home, name="home"), 
     path("home/", home, name="home"),
     path("user/", include("RideSharingService.user_urls")),
+    path("history/", user_views.ride_history, name="ride_history"),
+    path("driver/search/", user_views.driver_search, name="driver_search"),
+    path("driver/accept/<int:ride_id>/", user_views.accept_ride, name="accept_ride"),
 ]

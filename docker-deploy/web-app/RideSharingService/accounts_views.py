@@ -169,18 +169,15 @@ def settings(request):
                 return redirect("/accounts/settings/")
 
             try:
-                vehicle, _created = Vehicle.objects.get_or_create(user=user, defaults={
-                    "vehicle_number": vehicle_number,
-                    "vehicle_type": vehicle_type,
-                    "max_passengers": max_passengers,
-                    "special_vehicle_info": special_vehicle_info,
-                })
-                if not _created:
-                    vehicle.vehicle_number = vehicle_number
-                    vehicle.vehicle_type = vehicle_type
-                    vehicle.max_passengers = max_passengers
-                    vehicle.special_vehicle_info = special_vehicle_info
-                    vehicle.save()
+                Vehicle.objects.filter(user=user, is_valid=True).update(is_valid=False)
+                Vehicle.objects.create(
+                    user=user,
+                    vehicle_number=vehicle_number,
+                    vehicle_type=vehicle_type,
+                    max_passengers=max_passengers,
+                    special_vehicle_info=special_vehicle_info,
+                    is_valid=True,
+                )
             except ProgrammingError:
                 messages.error(
                     request,
@@ -210,7 +207,9 @@ def settings(request):
     }
 
     try:
-        vehicle = Vehicle.objects.get(user=user)
+        vehicle = Vehicle.objects.filter(user=user, is_valid=True).order_by("-vehicle_id").first()
+        if not vehicle:
+            raise Vehicle.DoesNotExist
         context.update({
             'vehicle_number': vehicle.vehicle_number,
             'vehicle_type': vehicle.vehicle_type,

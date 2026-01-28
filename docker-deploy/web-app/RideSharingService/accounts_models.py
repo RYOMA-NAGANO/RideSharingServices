@@ -25,12 +25,13 @@ class Vehicle(models.Model):
     """
 
     vehicle_id = models.AutoField(primary_key=True)
-    user = models.OneToOneField(UserAccount, on_delete=models.CASCADE, db_column="user_id")
+    user = models.ForeignKey(UserAccount, on_delete=models.CASCADE, db_column="user_id")
 
     vehicle_number = models.CharField(max_length=20)  # license plate number
     vehicle_type = models.CharField(max_length=100)
     max_passengers = models.IntegerField()
     special_vehicle_info = models.TextField(blank=True, null=True)
+    is_valid = models.BooleanField(default=True)
 
     class Meta:
         db_table = "vehicles"

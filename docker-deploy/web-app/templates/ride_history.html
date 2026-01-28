@@ -1,0 +1,356 @@
+{% extends "authed_base.html" %}
+{% block title %}Ride History{% endblock %}
+
+{% block extra_head %}
+<style>
+  .page-wrap { max-width: 980px; margin: 48px auto; padding: 0 16px; }
+  .card { background:#fff;border:1px solid #e5e7eb;border-radius:18px;padding:28px;box-shadow:0 10px 24px rgba(0,0,0,.06); }
+  .h1 { font-size: 24px; margin-bottom: 6px; color: #0f172a; }
+  .sub { font-size: 14px; color: #64748b; margin-bottom: 20px; }
+  .section { margin-top: 22px; }
+  .section h2 { font-size: 18px; margin-bottom: 10px; color:#111827; }
+  .ride-card { border:1px solid #e5e7eb; border-radius:12px; padding:16px; margin-bottom:14px; }
+  .muted { color:#6b7280; font-size:0.95rem; }
+  .badge { padding:4px 10px; border-radius:999px; font-size:12px; background:#e5e7eb; color:#111827; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; }
+  .form-input { width:100%; padding:0.6rem 0.8rem; border:1px solid #e5e7eb; border-radius:8px; font-size:0.95rem; box-sizing:border-box; }
+  .btn-primary { padding:8px 14px; border-radius:10px; background:#111827; color:#fff; border:none; font-weight:600; cursor:pointer; }
+  .btn-ghost { padding:8px 14px; border-radius:10px; border:1px solid #e5e7eb; background:#fff; cursor:pointer; }
+  .party-list { margin:8px 0 0; padding-left:18px; }
+  .inline { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <div class="card">
+    <h1 class="h1">Ride History</h1>
+    <p class="sub">Review your open, confirmed, and completed rides. Owners can edit open requests, and drivers can mark confirmed rides as complete.</p>
+
+    {% if messages %}
+      <ul>
+        {% for message in messages %}
+          <li {% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <div class="section">
+      <h2>Open Rides</h2>
+      {% if open_rides %}
+        {% for item in open_rides %}
+          <div class="ride-card">
+            <div class="inline" style="justify-content:space-between;">
+              <div>
+                <strong>Ride #{{ item.ride.ride_id }}</strong>
+                <span class="badge">OPEN</span>
+              </div>
+              <div class="muted">Required arrival: {{ item.ride.start_time }}</div>
+            </div>
+
+            <div class="grid" style="margin-top:10px;">
+              <div>
+                <div class="muted">Departure</div>
+                <div>{{ item.ride.departure }}</div>
+              </div>
+              <div>
+                <div class="muted">Destination</div>
+                <div>{{ item.ride.destination }}</div>
+              </div>
+              <div>
+                <div class="muted">Sharing</div>
+                <div>{{ item.ride.allow_share }}</div>
+              </div>
+              <div>
+                <div class="muted">Total passengers</div>
+                <div>{{ item.summary.total_passengers }}</div>
+              </div>
+            </div>
+
+            <div style="margin-top:10px;">
+              <div class="muted">Your role</div>
+              <div>{{ item.roles|join:", " }}</div>
+            </div>
+
+            <div style="margin-top:10px;">
+              <div class="muted">Party details</div>
+              <ul class="party-list">
+                {% if item.summary.owner %}
+                  <li>Owner: {{ item.summary.owner.user.name }} ({{ item.summary.owner.number }})</li>
+                {% endif %}
+                {% for sharer in item.summary.sharers %}
+                  <li>Sharer: {{ sharer.user.name }} ({{ sharer.number }})</li>
+                {% empty %}
+                  <li class="muted">No sharers yet.</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            {% if item.can_cancel_share %}
+              <form method="post" style="margin-top:10px;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="cancel_share" />
+                <input type="hidden" name="ride_id" value="{{ item.ride.ride_id }}" />
+                <button class="btn-ghost" type="submit">Cancel Sharing Request</button>
+              </form>
+            {% endif %}
+
+            {% if item.can_cancel %}
+              <form method="post" style="margin-top:10px;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="cancel_ride" />
+                <input type="hidden" name="ride_id" value="{{ item.ride.ride_id }}" />
+                <button class="btn-ghost" type="submit">Cancel Ride</button>
+              </form>
+            {% endif %}
+
+            {% if item.can_edit %}
+              <div style="margin-top:14px;">
+                <div class="muted" style="margin-bottom:6px;">Update ride request (owner only)</div>
+                <form method="post" class="grid">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="update_ride" />
+                  <input type="hidden" name="ride_id" value="{{ item.ride.ride_id }}" />
+                  <div>
+                    <label>Departure address</label>
+                    <input class="form-input" type="text" name="departure" value="{{ item.ride.departure }}" />
+                  </div>
+                  <div>
+                    <label>Destination address</label>
+                    <input class="form-input" type="text" name="destination" value="{{ item.ride.destination }}" />
+                  </div>
+                  <div>
+                    <label>Required arrival (YYYY-MM-DD HH:MM)</label>
+                    <input class="form-input js-datetime" type="text" name="required_arrival" value="{{ item.ride.start_time|date:'Y-m-d H:i' }}" />
+                  </div>
+                  <div>
+                    <label>Passengers (owner party)</label>
+                    <select class="form-input" name="owner_party_size">
+                      {% for n in passenger_range %}
+                        <option value="{{ n }}" {% if item.summary.owner and item.summary.owner.number == n %}selected{% endif %}>{{ n }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div>
+                    <label>Preferred vehicle type</label>
+                    <select class="form-input" name="vehicle_type">
+                      <option value="">Select a vehicle type</option>
+                      {% for option in vehicle_type_options %}
+                        <option value="{{ option }}" {% if item.ride.vehicle_type == option %}selected{% endif %}>{{ option }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div>
+                    <label>Special requests</label>
+                    <textarea class="form-input" name="special_requests" rows="2">{{ item.ride.special_vehicle_info }}</textarea>
+                  </div>
+                  <div class="inline">
+                    <label style="margin-right:6px;">Allow sharing</label>
+                    <input type="checkbox" name="allow_share" {% if item.ride.allow_share %}checked{% endif %}/>
+                  </div>
+                  <div style="grid-column:1/-1;">
+                    <button class="btn-primary" type="submit">Save Updates</button>
+                  </div>
+                </form>
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="muted">No open rides.</p>
+      {% endif %}
+    </div>
+
+    <div class="section">
+      <h2>Confirmed Rides</h2>
+      {% if confirmed_rides %}
+        {% for item in confirmed_rides %}
+          <div class="ride-card">
+            <div class="inline" style="justify-content:space-between;">
+              <div>
+                <strong>Ride #{{ item.ride.ride_id }}</strong>
+                <span class="badge">CONFIRMED</span>
+              </div>
+              <div class="muted">Required arrival: {{ item.ride.start_time }}</div>
+            </div>
+
+            <div class="grid" style="margin-top:10px;">
+              <div>
+                <div class="muted">Departure</div>
+                <div>{{ item.ride.departure }}</div>
+              </div>
+              <div>
+                <div class="muted">Destination</div>
+                <div>{{ item.ride.destination }}</div>
+              </div>
+              <div>
+                <div class="muted">Total passengers</div>
+                <div>{{ item.summary.total_passengers }}</div>
+              </div>
+              <div>
+                <div class="muted">Vehicle</div>
+                {% if item.ride.vehicle %}
+                  <div>{{ item.ride.vehicle.vehicle_number }} ({{ item.ride.vehicle.vehicle_type }})</div>
+                {% else %}
+                  <div class="muted">Not assigned</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <div style="margin-top:10px;">
+              <div class="muted">Driver</div>
+              {% if item.summary.driver %}
+                <div>{{ item.summary.driver.user.name }} ({{ item.summary.driver.user.email }})</div>
+              {% else %}
+                <div class="muted">Driver not assigned yet.</div>
+              {% endif %}
+            </div>
+
+            <div style="margin-top:10px;">
+              <div class="muted">Your role</div>
+              <div>{{ item.roles|join:", " }}</div>
+            </div>
+
+            <div style="margin-top:10px;">
+              <div class="muted">Party details</div>
+              <ul class="party-list">
+                {% if item.summary.owner %}
+                  <li>Owner: {{ item.summary.owner.user.name }} ({{ item.summary.owner.number }})</li>
+                {% endif %}
+                {% for sharer in item.summary.sharers %}
+                  <li>Sharer: {{ sharer.user.name }} ({{ sharer.number }})</li>
+                {% empty %}
+                  <li class="muted">No sharers.</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            {% if item.can_complete %}
+              <form method="post" style="margin-top:10px;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="complete_ride" />
+                <input type="hidden" name="ride_id" value="{{ item.ride.ride_id }}" />
+                <button class="btn-primary" type="submit">Mark Complete</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="muted">No confirmed rides.</p>
+      {% endif %}
+    </div>
+
+    <div class="section">
+      <h2>Completed Rides</h2>
+      {% if closed_rides %}
+        {% for item in closed_rides %}
+          <div class="ride-card">
+            <div class="inline" style="justify-content:space-between;">
+              <div>
+                <strong>Ride #{{ item.ride.ride_id }}</strong>
+                <span class="badge">CLOSED</span>
+              </div>
+              <div class="muted">Required arrival: {{ item.ride.start_time }}</div>
+            </div>
+            <div class="grid" style="margin-top:10px;">
+              <div>
+                <div class="muted">Departure</div>
+                <div>{{ item.ride.departure }}</div>
+              </div>
+              <div>
+                <div class="muted">Destination</div>
+                <div>{{ item.ride.destination }}</div>
+              </div>
+              <div>
+                <div class="muted">Total passengers</div>
+                <div>{{ item.summary.total_all_passengers }}</div>
+              </div>
+            </div>
+            <div style="margin-top:10px;">
+              <div class="muted">Your role</div>
+              <div>{{ item.roles|join:", " }}</div>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="muted">No completed rides yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="section">
+      <h2>Cancelled Rides</h2>
+      {% if cancelled_rides %}
+        {% for item in cancelled_rides %}
+          <div class="ride-card">
+            <div class="inline" style="justify-content:space-between;">
+              <div>
+                <strong>Ride #{{ item.ride.ride_id }}</strong>
+                <span class="badge">{{ item.status_label }}</span>
+              </div>
+              <div class="muted">Required arrival: {{ item.ride.start_time }}</div>
+            </div>
+            <div class="grid" style="margin-top:10px;">
+              <div>
+                <div class="muted">Departure</div>
+                <div>{{ item.ride.departure }}</div>
+              </div>
+              <div>
+                <div class="muted">Destination</div>
+                <div>{{ item.ride.destination }}</div>
+              </div>
+              {% if not item.is_cancelled %}
+                <div>
+                  <div class="muted">Total passengers</div>
+                  <div>{{ item.summary.total_all_passengers }}</div>
+                </div>
+              {% endif %}
+            </div>
+            <div style="margin-top:10px;">
+              <div class="muted">Your role</div>
+              <div>{{ item.roles|join:", " }}</div>
+            </div>
+            {% if not item.is_cancelled %}
+              <div style="margin-top:10px;">
+                <div class="muted">Party details</div>
+                <ul class="party-list">
+                  {% if item.summary.all_owner %}
+                    <li>Owner: {{ item.summary.all_owner.user.name }} ({{ item.summary.all_owner.number }})</li>
+                  {% endif %}
+                  {% for sharer in item.summary.all_sharers %}
+                    <li>Sharer: {{ sharer.user.name }} ({{ sharer.number }})</li>
+                  {% empty %}
+                    <li class="muted">No sharers.</li>
+                  {% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="muted">No cancelled rides.</p>
+      {% endif %}
+    </div>
+    <div style="margin-bottom:20px;">
+      <a class="btn-ghost" href="{% url 'home' %}">← Back to main page</a>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+  const dateInputs = document.querySelectorAll('.js-datetime');
+  if (dateInputs && window.flatpickr) {
+    dateInputs.forEach(function(el){
+      window.flatpickr(el, {
+        enableTime: true,
+        time_24hr: true,
+        dateFormat: "Y-m-d H:i",
+        allowInput: true,
+      });
+    });
+  }
+</script>
+{% endblock %}
