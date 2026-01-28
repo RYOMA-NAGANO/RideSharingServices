@@ -35,6 +35,7 @@ def send_ride_confirmed_emails(ride):
         f"Departure: {ride.departure}\n"
         f"Destination: {ride.destination}\n"
         f"Start time: {ride.start_time}\n"
+        f"Please open APP to see details of your ride.\n"
     )
     send_mail(
         subject,
