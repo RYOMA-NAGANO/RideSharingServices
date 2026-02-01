@@ -1,0 +1,204 @@
+{# templates/user_search.html #}
+{% extends "authed_base.html" %}
+{% load static %}
+{% block title %}Search Shared Rides{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<style>
+  .card { background:#fff;border-radius:12px;padding:22px;box-shadow:0 8px 20px rgba(0,0,0,0.06); }
+  .form-input { width:100%; padding:0.7rem 0.8rem; border:1px solid #e5e7eb; border-radius:8px; font-size:0.95rem; box-sizing:border-box; }
+  .search-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .results-list { list-style:none;padding:0;margin:0; }
+  .result-item { border:1px solid #e6e7eb; padding:14px; margin-bottom:12px; border-radius:10px; }
+  .muted { color:#6b7280; font-size:0.95rem; }
+  .btn-primary { padding:10px 16px;border-radius:10px;background:#111827;color:#fff;border:none;font-weight:600;cursor:pointer; }
+  .btn-ghost { background:transparent;border:1px solid #e5e7eb;padding:8px 12px;border-radius:10px;cursor:pointer; }
+  label { font-weight:600; display:block; margin-bottom:6px; }
+  .small-hint { color:#64748b; font-size:0.9rem; margin-top:6px; }
+  .disabled-btn { background:#9ca3af; color:#fff; border:none; padding:8px 12px; border-radius:8px; cursor:not-allowed; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width:900px;margin:48px auto;padding:12px;">
+  <div class="card">
+    <h1 style="font-size:22px;margin-bottom:6px;">Search Shared Rides</h1>
+    <p class="muted" style="margin-bottom:16px;">Find open shared ride requests by departure, destination, arrival window, and passenger count.</p>
+
+    <div id="clientError" style="color:#b91c1c;margin-bottom:10px;display:none;"></div>
+    {% if form_errors %}
+      <div style="color:#b91c1c;margin-bottom:10px;">{{ form_errors }}</div>
+    {% endif %}
+    {% if messages %}
+      <ul>
+        {% for message in messages %}
+          <li {% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <form id="searchForm" method="get" style="margin-bottom:18px;">
+      <div class="search-grid">
+        <div>
+          <label for="id_departure">Departure</label>
+          <input id="id_departure" class="form-input" type="text" name="departure" value="{{ q_departure|default:'' }}" placeholder="Search by departure (partial ok)" />
+        </div>
+
+        <div>
+          <label for="id_destination">Destination</label>
+          <input id="id_destination" class="form-input" type="text" name="destination" value="{{ q_destination|default:'' }}" placeholder="Search by destination (partial ok)" />
+        </div>
+
+        <div>
+          <label for="id_earliest">Earliest arrival (YYYY-MM-DD HH:MM)</label>
+          <input id="id_earliest" class="form-input js-datetime" type="text" name="earliest_arrival" value="{{ q_earliest|default:'' }}" placeholder="e.g. 2026-01-30 18:30" />
+        </div>
+
+        <div>
+          <label for="id_latest">Latest arrival (YYYY-MM-DD HH:MM)</label>
+          <input id="id_latest" class="form-input js-datetime" type="text" name="latest_arrival" value="{{ q_latest|default:'' }}" placeholder="e.g. 2026-01-30 20:00" />
+        </div>
+
+        <div style="grid-column: 1 / -1; display:flex; gap:12px; align-items:flex-end;">
+          <div style="flex:1;">
+            <label for="id_passengers">Passengers (including you)</label>
+            <select id="id_passengers" name="passengers" class="form-input" style="max-width:140px;">
+              {% for i in passenger_range %}
+                <option value="{{ i }}" {% if q_passengers == i %}selected{% endif %}>{{ i }}</option>
+              {% endfor %}
+            </select>
+            <div class="small-hint">Choose how many people you want to add if you join.</div>
+          </div>
+
+          <div style="display:flex;align-items:flex-end;">
+            <button type="submit" class="btn-primary">Search</button>
+            <a href="{% url 'home' %}" class="btn-ghost" style="margin-left:10px;align-self:center;text-decoration:none;color:inherit;">Cancel</a>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <hr style="border:none;border-top:1px solid #eef2f7;margin:18px 0;" />
+
+    <h3 style="margin-bottom:10px;">Results</h3>
+    {% if results %}
+      <ul class="results-list">
+        {% for ride in results %}
+          <li class="result-item">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-weight:700;">{{ ride.owner.name }} (ID: {{ ride.owner.user_id }})</div>
+                <div class="muted">Departure: {{ ride.departure }} → Destination: {{ ride.destination }}</div>
+              </div>
+              <div class="muted" style="text-align:right;">
+                <div>Start: {{ ride.start_time }}</div>
+                <div>Status: {{ ride.status }}</div>
+              </div>
+            </div>
+
+            <div style="margin-top:10px;display:flex;gap:18px;align-items:center;">
+              <div class="muted">
+                <div>Allow sharing: {{ ride.allow_share }}</div>
+                <div>Current registered passengers: {{ ride.current_total_passengers }}</div>
+              </div>
+
+              <div class="muted">
+                <div>Vehicle info:</div>
+                {% if ride.vehicle %}
+                  <div>{{ ride.vehicle.vehicle_number }} / {{ ride.vehicle.vehicle_type }} / max: {{ ride.vehicle.max_passengers }}</div>
+                {% else %}
+                  <div>No vehicle assigned</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <div style="margin-top:12px;">
+               {% if ride.can_join %}
+                <form method="post" action="{% url 'join_ride' ride.ride_id %}" style="display:flex;gap:8px;align-items:center;">
+                  {% csrf_token %}
+                  <label>Passengers</label>
+                  <select name="passengers" class="form-input">
+                    {% for n in ride.select_options %}
+                      <option value="{{ n }}">{{ n }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn-primary">Join Ride</button>
+                </form>
+              {% else %}
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <div class="muted" style="font-weight:600;">Full / Cannot join</div>
+                  <button class="disabled-btn" disabled>Join Ride</button>
+                </div>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No matching rides found.</p>
+    {% endif %}
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+  function val(id){ const e=document.getElementById(id); return e?e.value.trim():""; }
+
+  const dateInputs = document.querySelectorAll('.js-datetime');
+  if (dateInputs && window.flatpickr) {
+    dateInputs.forEach(function(el){
+      window.flatpickr(el, {
+        enableTime: true,
+        time_24hr: true,
+        dateFormat: "Y-m-d H:i",
+        allowInput: true,
+      });
+    });
+  }
+
+  // front-end validation
+  const searchForm = document.getElementById('searchForm');
+  if (searchForm) {
+    searchForm.addEventListener('submit', function(ev){
+      const departure = val('id_departure');
+      const destination = val('id_destination');
+      const earliest = val('id_earliest');
+      const latest = val('id_latest');
+      const passengersEl = document.getElementById('id_passengers');
+      const passengers = passengersEl ? passengersEl.value : "";
+
+        const clientError = document.getElementById('clientError');
+        if (!departure || !destination || !earliest || !latest || (!passengers || passengers==="")) {
+          ev.preventDefault();
+          if (clientError) {
+            clientError.textContent = 'Please fill all search fields to run the search.';
+            clientError.style.display = 'block';
+          }
+          return false;
+        }
+
+      if (earliest && latest) {
+        const eDate = new Date(earliest.replace(' ', 'T'));
+        const lDate = new Date(latest.replace(' ', 'T'));
+        if (isNaN(eDate.getTime()) || isNaN(lDate.getTime())) {
+          ev.preventDefault();
+          if (clientError) {
+            clientError.textContent = 'Please provide valid date/time in format YYYY-MM-DD HH:MM.';
+            clientError.style.display = 'block';
+          }
+          return false;
+        }
+        if (eDate.getTime() > lDate.getTime()) {
+          ev.preventDefault();
+          if (clientError) {
+            clientError.textContent = 'Earliest arrival must be earlier than or equal to latest arrival.';
+            clientError.style.display = 'block';
+          }
+          return false;
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

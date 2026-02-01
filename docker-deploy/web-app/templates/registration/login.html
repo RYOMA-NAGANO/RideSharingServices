@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1>Login</h1>
+
+  {% if form.errors %}
+    <div class="errorlist">
+      {{ form.non_field_errors }}
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <p>
+      <label for="{{ form.email.id_for_label }}">Email</label>
+      {{ form.email }} {{ form.email.errors }}
+    </p>
+    <p>
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }} {{ form.password.errors }}
+    </p>
+    <button type="submit">Login</button>
+  </form>
+
+  <p class="muted">No account? <a href="{% url 'accounts:signup' %}">Create one</a></p>
+{% endblock %}

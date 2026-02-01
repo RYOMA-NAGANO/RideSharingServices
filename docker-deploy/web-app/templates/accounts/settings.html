@@ -1,0 +1,235 @@
+{% extends "authed_base.html" %}
+
+{% block title %}Settings{% endblock %}
+
+{% block extra_head %}
+  <style>
+    .frame {
+      max-width: 700px;
+      margin: 0 auto;
+      background: white;
+      padding: 2rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      border: 1px solid #e6e6e6;
+    }
+    .frame h2 { margin-bottom: 1.25rem; color: #2c3e50; }
+    .form-group { margin-bottom: 1.25rem; }
+    .form-group label { display:block; margin-bottom:0.5rem; font-weight:700; color:#333; }
+    .form-group input[type="text"],
+    .form-group input[type="password"],
+    .form-group input[type="email"] {
+      width:100%;
+      padding:0.75rem;
+      border:1px solid #ddd;
+      border-radius:6px;
+      font-size:1rem;
+    }
+    .form-group input:disabled { background:#f0f0f0; cursor:not-allowed; }
+
+    .toggle-row { display:flex; align-items:center; gap:1rem; }
+    .toggle-switch { position:relative; width:60px; height:34px; }
+    .toggle-switch input { opacity:0; width:0; height:0; }
+    .slider {
+      position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0;
+      background-color:#ccc; transition:0.2s; border-radius:34px;
+    }
+    .slider:before {
+      position:absolute; content:""; height:26px; width:26px; left:4px; bottom:4px;
+      background:white; transition:0.2s; border-radius:50%;
+    }
+    input:checked + .slider { background-color:#2196F3; }
+    input:checked + .slider:before { transform: translateX(26px); }
+
+    .driver-frame {
+      margin-top: 1.25rem;
+      background:#f9f9f9;
+      padding: 1.25rem;
+      border-radius: 8px;
+      border-left: 4px solid #3498db;
+    }
+    .driver-frame h3 { color:#2c3e50; margin-bottom: 0.75rem; }
+    .hint { color:#666; font-size:0.95rem; margin: 0.25rem 0 0.75rem 0; }
+
+    .buttons { display:flex; gap:1rem; margin-top: 1.75rem; justify-content:center; }
+    .btn2 {
+      padding: 0.75rem 1.5rem;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background-color 0.2s;
+      text-decoration:none;
+      display:inline-block;
+      color:white;
+    }
+    .btn-save { background:#27ae60; }
+    .btn-save:hover { background:#229954; }
+    .btn-return { background:#95a5a6; }
+    .btn-return:hover { background:#7f8c8d; }
+
+    .flash {
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      border: 1px solid transparent;
+    }
+    .flash.success { background:#d4edda; color:#155724; border-color:#c3e6cb; }
+    .flash.error { background:#f8d7da; color:#721c24; border-color:#f5c6cb; }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <div class="frame">
+    <h2>Settings</h2>
+
+    {% if messages %}
+      {% for message in messages %}
+        <div class="flash {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+
+    <form id="settingsForm" method="POST">
+      {% csrf_token %}
+
+      <div class="form-group">
+        <label for="email">Email (not editable)</label>
+        <input type="email" id="email" value="{{ user_email }}" disabled>
+      </div>
+
+      <div class="form-group">
+        <label for="name">Name</label>
+        <input type="text" id="name" name="name" value="{{ user_name }}" required>
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="Enter a new password to change it">
+      </div>
+
+      <div class="form-group">
+        <label>Driver status (Approval / Reject)</label>
+        <div class="toggle-row">
+          <label class="toggle-switch">
+            <input type="checkbox" id="isDriver" name="is_driver" {% if is_driver %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+          <span id="driverStatus">{% if is_driver %}Approved{% else %}Rejected{% endif %}</span>
+        </div>
+      </div>
+
+      <div class="driver-frame">
+        <h3>Driver Vehicle Info</h3>
+        <p class="hint" id="driverHint">
+          {% if is_driver %}
+            Approved: you can edit vehicle info below (all required except special vehicle info).
+          {% else %}
+            Rejected: you cannot edit vehicle info below.
+          {% endif %}
+        </p>
+
+        <div class="form-group">
+          <label for="licensePlate">License plate number</label>
+          <input type="text" id="licensePlate" name="vehicle_number" value="{{ vehicle_number }}">
+        </div>
+
+        <div class="form-group">
+          <label for="vehicleType">Vehicle type</label>
+          <select id="vehicleType" name="vehicle_type">
+            <option value="">Select a vehicle type</option>
+            {% for option in vehicle_type_options %}
+              <option value="{{ option }}" {% if option == vehicle_type %}selected{% endif %}>
+                {{ option }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="maxPassengers">Max passengers</label>
+          <select id="maxPassengers" name="max_passengers">
+            <option value="">Select max passengers</option>
+            {% for n in max_passenger_options %}
+              <option value="{{ n }}" {% if n|stringformat:"s" == max_passengers|stringformat:"s" %}selected{% endif %}>
+                {{ n }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="specialInfo">Special vehicle info (optional)</label>
+          <input type="text" id="specialInfo" name="special_vehicle_info" value="{{ special_vehicle_info }}" placeholder="e.g., wheelchair accessible">
+        </div>
+      </div>
+
+      <div class="buttons">
+        <button type="submit" class="btn2 btn-save">Save</button>
+        <a href="{% url 'home' %}" class="btn2 btn-return">Return</a>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const isDriverCheckbox = document.getElementById('isDriver');
+    const driverStatus = document.getElementById('driverStatus');
+    const driverHint = document.getElementById('driverHint');
+
+    const licensePlateInput = document.getElementById('licensePlate');
+    const vehicleTypeInput = document.getElementById('vehicleType');
+    const maxPassengersInput = document.getElementById('maxPassengers');
+    const specialInfoInput = document.getElementById('specialInfo');
+    const settingsForm = document.getElementById('settingsForm');
+
+    function setDriverEnabled(enabled) {
+      const inputs = [licensePlateInput, vehicleTypeInput, maxPassengersInput, specialInfoInput];
+      for (const el of inputs) el.disabled = !enabled;
+
+      licensePlateInput.required = enabled;
+      vehicleTypeInput.required = enabled;
+      maxPassengersInput.required = enabled;
+      if (!enabled) {
+        licensePlateInput.setCustomValidity('');
+        vehicleTypeInput.setCustomValidity('');
+        maxPassengersInput.setCustomValidity('');
+      }
+
+      if (enabled) {
+        driverStatus.textContent = 'Approved';
+        driverHint.textContent = 'Approved: you can edit vehicle info below (all required except special vehicle info).';
+      } else {
+        driverStatus.textContent = 'Rejected';
+        driverHint.textContent = 'Rejected: you cannot edit vehicle info below.';
+      }
+    }
+
+    function updateDriverValidity() {
+      if (!isDriverCheckbox.checked) {
+        return;
+      }
+      licensePlateInput.setCustomValidity(
+        licensePlateInput.value.trim() ? '' : 'Please enter a license plate number.'
+      );
+      vehicleTypeInput.setCustomValidity(
+        vehicleTypeInput.value ? '' : 'Please select a vehicle type.'
+      );
+      maxPassengersInput.setCustomValidity(
+        maxPassengersInput.value ? '' : 'Please select max passengers.'
+      );
+    }
+
+    isDriverCheckbox.addEventListener('change', function() {
+      setDriverEnabled(this.checked);
+    });
+
+    licensePlateInput.addEventListener('input', updateDriverValidity);
+    vehicleTypeInput.addEventListener('change', updateDriverValidity);
+    maxPassengersInput.addEventListener('change', updateDriverValidity);
+
+    settingsForm.addEventListener('submit', function() {
+      updateDriverValidity();
+    });
+
+    setDriverEnabled(isDriverCheckbox.checked);
+  </script>
+{% endblock %}

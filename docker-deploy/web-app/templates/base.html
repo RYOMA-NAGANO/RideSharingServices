@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>RideSharingService</title>
+  <style>
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#f6f7fb; }
+    .topbar { background:white; border-bottom:1px solid #e5e7eb; padding:12px 20px; }
+    .container { max-width:520px; margin:48px auto; padding:0 16px; }
+    .card { background:white; border:1px solid #e5e7eb; border-radius:12px; padding:20px; }
+    h1 { margin:0 0 16px 0; font-size:28px; }
+    form p { margin:0 0 12px 0; }
+    label { display:block; font-weight:600; margin-bottom:6px; }
+    input[type="text"], input[type="password"], input[type="email"] {
+      width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; background:white;
+    }
+    button { width:100%; padding:10px 12px; border:0; border-radius:8px; background:#111827; color:white; font-weight:600; cursor:pointer; margin-top:8px; }
+    .muted { color:#6b7280; font-size:14px; margin-top:12px; }
+    .errorlist, .errorlist li { color:#b91c1c; margin:0 0 8px 0; }
+    a { text-decoration:none; }
+    .logoutbtn { width:auto; padding:6px 10px; border-radius:8px; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="card">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</body>
+</html>

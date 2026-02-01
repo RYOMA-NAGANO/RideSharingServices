@@ -1,0 +1,86 @@
+{% extends "authed_base.html" %}
+{% block title %}Driver Dashboard{% endblock %}
+
+{% block extra_head %}
+<style>
+  .page-wrap {
+    max-width: 520px;
+    margin: 80px auto;
+    padding: 0 16px;
+  }
+
+  .card {
+    background: var(--card, #fff);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 18px;
+    padding: 32px 24px;
+    box-shadow: 0 10px 24px rgba(0,0,0,.06);
+    text-align: center;
+  }
+
+  .h1 {
+    font-size: 26px;
+    margin-bottom: 6px;
+    color: var(--text, #0f172a);
+  }
+
+  .sub {
+    font-size: 14px;
+    color: var(--muted, #64748b);
+    margin-bottom: 28px;
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .btn {
+    display: block;
+    padding: 14px;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+
+  .btn.primary {
+    background: var(--primary, #111827);
+    color: var(--primaryText, #fff);
+  }
+
+  .btn.secondary {
+    background: #fff;
+    color: var(--text, #0f172a);
+    border-color: var(--border, #e5e7eb);
+  }
+
+  .btn:hover {
+    transform: translateY(-1px);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <div class="card">
+    <h1 class="h1">Driver Dashboard</h1>
+    <p class="sub">
+      Welcome back, Choose an action below.
+    </p>
+
+    <div class="actions">
+      <a href="/driver/search" class="btn primary">
+        🚕 Search Open Rides
+      </a>
+
+      <a href="/history" class="btn secondary">
+        📜 View Rides History
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "authed_base.html" %}
+{% block title %}Search Open Rides{% endblock %}
+
+{% block extra_head %}
+<style>
+  .page-wrap { max-width: 900px; margin: 48px auto; padding: 12px; }
+  .card { background:#fff;border-radius:12px;padding:22px;box-shadow:0 8px 20px rgba(0,0,0,0.06); }
+  .results-list { list-style:none;padding:0;margin:0; }
+  .result-item { border:1px solid #e6e7eb; padding:14px; margin-bottom:12px; border-radius:10px; }
+  .muted { color:#6b7280; font-size:0.95rem; }
+  .btn-primary { padding:10px 16px;border-radius:10px;background:#111827;color:#fff;border:none;font-weight:600;cursor:pointer; }
+  .disabled-btn { background:#9ca3af; color:#fff; border:none; padding:10px 16px; border-radius:10px; cursor:not-allowed; }
+  .badge { padding:4px 10px; border-radius:999px; font-size:12px; background:#e5e7eb; color:#111827; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <div class="card">
+    <h1 style="font-size:22px;margin-bottom:6px;">Open Ride Requests</h1>
+    <p class="muted" style="margin-bottom:16px;">
+      Review open ride requests. You can accept a ride if it fits your vehicle type and capacity.
+    </p>
+
+    {% if form_errors %}
+      <div style="color:#b91c1c;margin-bottom:10px;">{{ form_errors }}</div>
+    {% endif %}
+    {% if messages %}
+      <ul>
+        {% for message in messages %}
+          {% if message.tags != "success" %}
+            <li {% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if vehicle %}
+      <div class="muted" style="margin-bottom:12px;">
+        Your vehicle: {{ vehicle.vehicle_number }} ({{ vehicle.vehicle_type }}, max {{ vehicle.max_passengers }})
+      </div>
+    {% endif %}
+
+    {% if rides %}
+      <ul class="results-list">
+        {% for ride in rides %}
+          <li class="result-item">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-weight:700;">{{ ride.owner.name }} (ID: {{ ride.owner.user_id }})</div>
+                <div class="muted">Departure: {{ ride.departure }} → Destination: {{ ride.destination }}</div>
+              </div>
+              <div class="muted" style="text-align:right;">
+                <div>Arrival: {{ ride.start_time }}</div>
+                <div>Status: <span class="badge">OPEN</span></div>
+              </div>
+            </div>
+
+            <div style="margin-top:10px;display:flex;gap:18px;align-items:center;">
+              <div class="muted">
+                <div>Requested vehicle: {{ ride.vehicle_type|default:"Any" }}</div>
+                <div>Total passengers: {{ ride.current_total_passengers }}</div>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;">
+              {% if ride.can_accept %}
+                <form method="post" action="{% url 'accept_ride' ride.ride_id %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn-primary">Accept Ride</button>
+                </form>
+              {% else %}
+                <div class="muted" style="margin-bottom:6px;">
+                  {% if not ride.type_matches %}
+                    Vehicle type does not match.
+                  {% elif not ride.capacity_ok %}
+                    Passenger count exceeds your vehicle capacity.
+                  {% else %}
+                    Ride cannot be accepted.
+                  {% endif %}
+                </div>
+                <button class="disabled-btn" disabled>Accept Ride</button>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No open ride requests found.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

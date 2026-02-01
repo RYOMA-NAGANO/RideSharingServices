@@ -1,0 +1,86 @@
+{% extends "authed_base.html" %}
+{% block title %}Ride Options{% endblock %}
+
+{% block content %}
+<style>
+  .page-wrap {
+    max-width: 520px;
+    margin: 80px auto;
+    padding: 0 16px;
+  }
+
+  .card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 18px;
+    padding: 32px 24px;
+    box-shadow: 0 10px 24px rgba(0,0,0,.06);
+    text-align: center;
+  }
+
+  .h1 {
+    font-size: 26px;
+    margin-bottom: 8px;
+    color: #0f172a;
+  }
+
+  .sub {
+    font-size: 14px;
+    color: #64748b;
+    margin-bottom: 28px;
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .btn {
+    display: block;
+    padding: 14px;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+
+  .btn.primary {
+    background: #111827;
+    color: #fff;
+  }
+
+  .btn.secondary {
+    background: #fff;
+    color: #0f172a;
+    border-color: #e5e7eb;
+  }
+
+  .btn:hover {
+    transform: translateY(-1px);
+  }
+</style>
+
+<div class="page-wrap">
+  <div class="card">
+    <h1 class="h1">Ride Services</h1>
+    <p class="sub">Choose what you’d like to do</p>
+
+    <div class="actions">
+      <a href="/user/search" class="btn primary">
+        🚗 Search Shared Rides
+      </a>
+
+      <a href="/user/request" class="btn secondary">
+        ➕ Request a Ride
+      </a>
+
+      <a href="/history" class="btn secondary">
+        📜 View Rides History
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}
