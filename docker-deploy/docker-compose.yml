@@ -38,8 +38,16 @@ services:
       expose:
         - "8000"
       depends_on:
+        db:
+          condition: service_healthy
         web-init:
           condition: service_completed_successfully
+      healthcheck:
+        test: ["CMD-SHELL", "python3 -c \"import socket; s=socket.socket(); s.settimeout(1); s.connect(('127.0.0.1', 8000)); s.close()\""]
+        interval: 5s
+        timeout: 3s
+        retries: 10
+        start_period: 10s
       security_opt:
         - apparmor:unconfined
   nginx:
@@ -49,7 +57,8 @@ services:
      volumes:
        - ./nginx/config:/etc/nginx/conf.d
      depends_on:
-       - web
+       web:
+         condition: service_healthy
      security_opt:
        - apparmor:unconfined
 volumes:
