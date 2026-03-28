@@ -1,6 +1,0 @@
-1. Passwords were stored in plaintext in the database (this has now been changed to hashed storage).
-2. Passengers were still able to view current order details (such as driver and passenger information) after canceling an order. This issue has been fixed so that ride details are no longer accessible once an order is canceled.
-3. Email verification was not implemented, allowing users to register with any email address.
-4. Emails were sent synchronously, which caused email-related operations to be slow.
-5. Concurrency handling was weak; for example, two drivers could confirm the same ride at the same time, potentially resulting in both drivers accepting the ride (although checks were in place, race conditions could still occur).
-6. Should have rules for user's password.
